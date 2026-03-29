@@ -1,0 +1,33 @@
+{
+  "name": "fastify-api",
+  "version": "1.0.0",
+  "description": "Template for API using Node, Fastify (and its integrated plugin functionality), Sequelize ORM for PostgresDB, PostgresDB and Zod validation alongside with OpenAPI integration inside the Fastify's environment. Also uses Dependency Injection to be more flexible to testing and different system implementations",
+  "keywords": [
+    "fastify",
+    "node",
+    "sequelize",
+    "orm",
+    "postgres",
+    "database",
+    "zod",
+    "openapi",
+    "awilix",
+    "dependency-injection",
+    "di"
+  ],
+  "homepage": "https://github.com/Tsalmas-Anastasios/fastify-api#readme",
+  "bugs": {
+    "url": "https://github.com/Tsalmas-Anastasios/fastify-api/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tsalmas-Anastasios/fastify-api.git"
+  },
+  "license": "MIT",
+  "author": "Anastasios Tsalmas",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
