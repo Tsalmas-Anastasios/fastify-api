@@ -1,6 +1,6 @@
 import { Sequelize } from 'sequelize';
 
-import { appConfig } from '../config/index.config.ts';
+import { appConfig } from '../../config/index.config.ts';
 
 export const database: Sequelize = new Sequelize({
     dialect: 'postgres',
