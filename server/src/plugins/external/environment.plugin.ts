@@ -7,6 +7,7 @@ declare module 'fastify' {
             HOME_PAGE_URL: string;
 
             SERVER_PORT: number;
+            SERVER_HOST: string;
             BACKEND_URL: string;
             BACKEND_API_URL: string;
 
@@ -35,6 +36,7 @@ const validationSchema = {
         'HOME_PAGE_URL',
 
         'SERVER_PORT',
+        'SERVER_HOST',
         'BACKEND_URL',
         'BACKEND_API_URL',
 
@@ -58,6 +60,7 @@ const validationSchema = {
         HOME_PAGE_URL: { type: 'string' },
 
         SERVER_PORT: { type: 'number' },
+        SERVER_HOST: { type: 'string' },
         BACKEND_URL: { type: 'string' },
         BACKEND_API_URL: { type: 'string' },
 
