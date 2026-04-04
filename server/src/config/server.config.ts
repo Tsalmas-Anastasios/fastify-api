@@ -12,7 +12,6 @@ export class ServerConfig {
      */
     public readonly logger: {
         level: 'info' | 'debug' | 'warn' | 'error';
-        prettyPrint: boolean;
         transport: {
             target: string;
         };
@@ -105,7 +104,6 @@ export class ServerConfig {
 
         this.logger = {
             level: isProduction ? 'info' : 'debug',
-            prettyPrint: true,
             transport: {
                 target: 'pino-pretty',
             },

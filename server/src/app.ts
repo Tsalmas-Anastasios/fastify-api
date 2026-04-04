@@ -31,6 +31,23 @@ export async function serviceApp(fastify: FastifyInstance, options: FastifyPlugi
         options: { ...options },
     });
 
+    // loads all the routes defined in routes directory
+    // using the autoload plugin to load all the route files in the routes directory
+    // all the route files must export a default function that is a FastifyPluginAsyncZodOpenApi
+    // all the route files must be named with .route.ts pattern
+    // for example, health.route.ts
+    // uses the file structure and naming convention to automatically generate the OpenAPI documentation tags based on the file path
+    await fastify.register(AutoLoad, {
+        dir: `${import.meta.dirname}/routes`,
+
+        // Keep folder names as route prefixes:
+        // routes/health/... => /health
+        dirNameRoutePrefix: true,
+
+        // Treat index.route.ts as the route entry file
+        indexPattern: /^index(?:\.route)?\.(?:ts|js|cjs|mjs)$/,
+    });
+
     // set error handler for the app here (not using the fastify's default)
     fastify.setErrorHandler((error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
         let message = 'Unhandled error';
