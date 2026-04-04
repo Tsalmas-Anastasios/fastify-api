@@ -10,7 +10,13 @@ export class ServerConfig {
      * - true in development and production
      * - false only in very limited testing scenarios
      */
-    public readonly logger: boolean;
+    public readonly logger: {
+        level: 'info' | 'debug' | 'warn' | 'error';
+        prettyPrint: boolean;
+        transport: {
+            target: string;
+        };
+    };
 
     /**
      * Fastify router options.
@@ -97,7 +103,13 @@ export class ServerConfig {
     constructor() {
         const isProduction = process.env.NODE_ENV === 'production';
 
-        this.logger = true;
+        this.logger = {
+            level: isProduction ? 'info' : 'debug',
+            prettyPrint: true,
+            transport: {
+                target: 'pino-pretty',
+            },
+        };
 
         this.routerOptions = {
             ignoreDuplicateSlashes: true,
