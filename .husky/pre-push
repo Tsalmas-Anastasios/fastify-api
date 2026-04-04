@@ -1,0 +1,6 @@
+npx concurrently --kill-others-on-fail \
+  --names "lint,format,tsc" \
+  -c auto \
+  "npm run lint" \
+  "npm run format" \
+  "npm run tsc" \
