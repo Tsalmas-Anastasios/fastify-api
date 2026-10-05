@@ -44,7 +44,7 @@
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
         "tsc": "tsc",
-        "test": "node --env-file=.env.example --test server/test/*.test.ts",
+        "test": "echo \"Error: no test specified\" && exit 1",
         "prepare": "husky"
     },
     "devDependencies": {
