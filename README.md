@@ -92,7 +92,6 @@ server/
 │   ├── schemas/
 │   ├── shared/
 │   └── types/awilix/               # Typed DI registrations grouped by purpose
-└── test/
 ```
 
 ### Accounts module
@@ -177,12 +176,9 @@ Application defaults and server options live under `server/src/config`. Update p
 
 ```bash
 nvm use
-npm test
 npm run tsc
 npm run lint
 npm run format
 ```
-
-Tests use Node's built-in test runner, public example environment values, an in-memory account repository/session store, and mocked Sequelize operations. They cover domain validation, registration and retrieval, password hashing, persistence mapping, DI lifetimes and overrides, full application startup, health routing, OpenAPI, and 404 responses. They run without PostgreSQL.
 
 Use `npm run lint:fix` and `npm run format:fix` for automatic fixes. The Husky pre-push hook checks lint, formatting, and TypeScript.
