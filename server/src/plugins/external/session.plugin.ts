@@ -3,35 +3,41 @@ import type { SessionStore } from '@fastify/session';
 import { fastifySession } from '@fastify/session';
 import connectPgSimple from 'connect-pg-simple';
 import expressSession from 'express-session';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import PG from 'pg';
 
 export const autoConfig = {};
 
-export default fp(async (fastify: FastifyInstance) => {
+export interface SessionPluginOptions {
+    sessionStore?: SessionStore;
+}
+
+const sessionPlugin: FastifyPluginAsync<SessionPluginOptions> = async (fastify, options) => {
     fastify.register(Cookie);
     fastify.register(fastifySession, {
         cookieName: 'jsicp',
         secret: fastify.env.SESSION_SECRET,
-        store: new (connectPgSimple(expressSession))({
-            pool: new PG.Pool({
-                host: fastify.env.POSTGRES_HOST,
-                user: fastify.env.POSTGRES_USER,
-                database: fastify.env.POSTGRES_DB,
-                password: fastify.env.POSTGRES_PASSWORD,
-                port: fastify.env.POSTGRES_PORT,
-                keepAlive: true,
-                max: 10,
-                idleTimeoutMillis: 30_000,
-                connectionTimeoutMillis: 2000,
-                maxLifetimeSeconds: 60,
-            }),
-            schemaName: 'public',
-            tableName: 'userSessions',
-            pruneSessionInterval: 60 * 15,
-            createTableIfMissing: true,
-        }) as unknown as SessionStore,
+        store:
+            options.sessionStore ??
+            (new (connectPgSimple(expressSession))({
+                pool: new PG.Pool({
+                    host: fastify.env.POSTGRES_HOST,
+                    user: fastify.env.POSTGRES_USER,
+                    database: fastify.env.POSTGRES_DB,
+                    password: fastify.env.POSTGRES_PASSWORD,
+                    port: fastify.env.POSTGRES_PORT,
+                    keepAlive: true,
+                    max: 10,
+                    idleTimeoutMillis: 30_000,
+                    connectionTimeoutMillis: 2000,
+                    maxLifetimeSeconds: 60,
+                }),
+                schemaName: 'public',
+                tableName: 'userSessions',
+                pruneSessionInterval: 60 * 15,
+                createTableIfMissing: true,
+            }) as unknown as SessionStore),
         cookie: {
             httpOnly: false,
             secure: 'auto',
@@ -41,4 +47,6 @@ export default fp(async (fastify: FastifyInstance) => {
         },
         idGenerator: (_request: FastifyRequest) => crypto.randomUUID(),
     });
-});
+};
+
+export default fp(sessionPlugin);

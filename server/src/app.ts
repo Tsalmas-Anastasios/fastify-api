@@ -1,14 +1,14 @@
 import { fastifyAutoload as AutoLoad } from '@fastify/autoload';
-import type {
-    FastifyError,
-    FastifyInstance,
-    FastifyPluginOptions,
-    FastifyReply,
-    FastifyRequest,
-} from 'fastify';
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-zod-openapi';
 
-export async function serviceApp(fastify: FastifyInstance, options: FastifyPluginOptions) {
+import type { DiPluginOptions } from './plugins/app/di.plugin.ts';
+import routesPlugin from './plugins/app/routes.plugin.ts';
+import type { SessionPluginOptions } from './plugins/external/session.plugin.ts';
+
+export interface ServiceAppOptions extends DiPluginOptions, SessionPluginOptions {}
+
+export async function serviceApp(fastify: FastifyInstance, options: ServiceAppOptions) {
     // add schema validator and serializer for zod validator
     fastify.setValidatorCompiler(validatorCompiler);
     fastify.setSerializerCompiler(serializerCompiler);
@@ -19,7 +19,7 @@ export async function serviceApp(fastify: FastifyInstance, options: FastifyPlugi
     await fastify.register(AutoLoad, {
         dir: `${import.meta.dirname}/plugins/external`,
         matchFilter: (path) => path.endsWith('.plugin.ts'), // plugin file name must ends with .plugin.ts pattern
-        options: {},
+        options: { sessionStore: options.sessionStore },
     });
 
     // loads all the application's plugins defined in plugins/app directory
@@ -28,25 +28,12 @@ export async function serviceApp(fastify: FastifyInstance, options: FastifyPlugi
     await fastify.register(AutoLoad, {
         dir: `${import.meta.dirname}/plugins/app`,
         matchFilter: (path) => path.endsWith('plugin.ts'), // plugin file name must ends with .plugin.ts pattern
+        ignorePattern: /routes\.plugin\.ts$/,
         options: { ...options },
     });
 
-    // loads all the routes defined in routes directory
-    // using the autoload plugin to load all the route files in the routes directory
-    // all the route files must export a default function that is a FastifyPluginAsyncZodOpenApi
-    // all the route files must be named with .route.ts pattern
-    // for example, health.route.ts
-    // uses the file structure and naming convention to automatically generate the OpenAPI documentation tags based on the file path
-    await fastify.register(AutoLoad, {
-        dir: `${import.meta.dirname}/routes`,
-
-        // Keep folder names as route prefixes:
-        // routes/health/... => /health
-        dirNameRoutePrefix: true,
-
-        // Treat index.route.ts as the route entry file
-        indexPattern: /^index(?:\.route)?\.(?:ts|js|cjs|mjs)$/,
-    });
+    // Module plugins declare their routes explicitly, after infrastructure and DI are ready.
+    await fastify.register(routesPlugin);
 
     // set error handler for the app here (not using the fastify's default)
     fastify.setErrorHandler((error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
