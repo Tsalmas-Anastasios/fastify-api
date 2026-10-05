@@ -39,6 +39,8 @@ export default defineConfig([
             },
         },
         rules: {
+            // Repository lookups and nullable database columns follow Sequelize's null contract.
+            'unicorn/no-null': 'off',
             'no-console': ['warn', { allow: ['error'] }],
             'no-unused-vars': 'off',
             '@typescript-eslint/no-unused-vars': [
@@ -72,6 +74,55 @@ export default defineConfig([
                 typescript: true,
                 node: true,
             },
+        },
+    },
+    {
+        files: ['server/src/modules/*/domain/**/*.ts'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        '**/application/**',
+                        '**/infrastructure/**',
+                        '**/plugins/**',
+                        '**/di/**',
+                        '**/db/**',
+                        '**/lib/**',
+                        '**/config/**',
+                        'fastify',
+                        '@fastify/*',
+                        'fastify-*',
+                        'sequelize',
+                        'awilix',
+                        'bcrypt',
+                    ],
+                },
+            ],
+        },
+    },
+    {
+        files: ['server/src/modules/*/application/**/*.ts'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        '**/infrastructure/**',
+                        '**/plugins/**',
+                        '**/di/**',
+                        '**/db/**',
+                        '**/lib/**',
+                        '**/config/**',
+                        'fastify',
+                        '@fastify/*',
+                        'fastify-*',
+                        'sequelize',
+                        'awilix',
+                        'bcrypt',
+                    ],
+                },
+            ],
         },
     },
     {
