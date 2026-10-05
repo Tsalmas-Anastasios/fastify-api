@@ -7,5 +7,5 @@ module.exports = {
     ),
     'migrations-path': path.resolve(__dirname, 'src/db/migrations'),
     'seeders-path': path.resolve(__dirname, 'src/db/seeders'),
-    'models-path': path.resolve(__dirname, 'src/models'),
+    'models-path': path.resolve(__dirname, 'src/db/models'),
 };
