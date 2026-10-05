@@ -1,189 +1,184 @@
-# Template API using Fastify
+# Domain-driven Fastify API template
 
-## Setup project locally
+A TypeScript API template following the module structure used by the Bizyhive CRM internal API. It combines Fastify, Awilix dependency injection, Sequelize/PostgreSQL, and Zod/OpenAPI with separate domain, application, and infrastructure layers.
 
-### Setup development environment
+## Get started
 
-1. Clone this project (or use it as template to create another repository inside the GitHub)
-2. Open the project's directory either on a terminal or inside an IDE (like Visual Studio Code)
-3. **[Follow this step only if you opened the project inside the IDE]** Open a terminal inside the IDE
-4. Run the command `nvm use`. This command gets the node's version located inside the `.nvmrc` file and use it inside the terminal.
-5. Run the command `npm i` in order to install all dependencies and devDependencies.
-6. Copy-Paste the content of the `.env.example` inside the git-ignored `.env` file.
-
-### Setup the app's information
-
-#### Package.json
-
-Inside the `package.json` file you can modify the following key-value pairs with your app's (api) information:
-
-1. "name"
-2. "version"
-3. "description"
-4. "keywords"
-5. "homepage"
-6. "bugs"
-7. "repository"
-8. "license"
-9. "author"
-
-You could also add scripts that you want inside the `scripts` object of the `package.json` file.
-
-#### docker-compose.yml
-
-Inside the `docker-compose.yml` file you can modify the following values inside the postgres database container configuration.
-
-- Inside the `services` configuration you can change the name of the postgres database service (`mainDb`) to whatever you want as database docker container's service name.
-- As container name for the service `mainDb` (`container_name: api_dev_db`) you could change the `api_dev_db` to whatever you want as the service's docker name.
-- Also you could modify the `api_dev_db` inside the `volumes` configuration to whatever you want (don't forget to change it inside the `mainDb`'s service volumes and general volumes configuration inside the docker-compose file both).
-
-#### .env.example / .env (Environment Variables files configuration)
-
-Inside the `.env.example` and `.env` files you could find the following environment variables already configured:
-
-- `NODE_ENV`: This variable could only get three (3) values, `development` | `production` | `test`, depends on the running environment for the API. If you run the API locally, then prefer the `development` value. For testing purposes prefer the `test` value and for the production deployment use the `production` value.
-- `APPLICATION_NAME`: This variable contains the application's name that will also appears to every response as copyrighting process.
-- `APPLICATION_PROVIDER`: This variable contains the application's provider (usually the company or the organization that develops or developed for the current API).
-- `HOME_PAGE_URL`: This variable contains the application's or provider's homepage url.
-- `SERVER_PORT`: The port that the server runs (default and suggested for the BackEnd API is **8080**).
-- `SERVER_HOST`: The host that the server runs (default and suggested for the BackEnd API is **0.0.0.0**).
-- `BACKEND_URL`: The URL that the API runs (use either the locally distributed link -for the localhost- or the production's link).
-- `BACKEND_API_URL`: The URL that the API runs (use either the locally distributed link -for the localhost- or the production's link). This should also contains the prefix for the api routes-endpoints.
-- `SESSION_SECRET`: This variable contains a unique string with more than 32 characters inside it (suggested format is a UUID string) that is used by the system to establish the decryption of the express session's cookie.
-
-The following Environment Variables also being used by the docker compose file to construct the `mainDb` service:
-
-- `POSTGRES_HOST`: Host for Postgres database (use **localhost**, IPv4, IPv6 or a physical address domain like **https://tsalmas.com**).
-- `POSTGRES_PORT`: Network port that exported by the Postgres database and used by the docker services and the current API infrastructure to establish connection using Sequelize ORM for the database.
-- `POSTGRES_USER`: Authorized user that have admin or permitted/limited access and used by the system to execute queries inside the database.
-- `POSTGRES_PASSWORD`: Password for authorized user as explained before. You could also leave it blank if your user is root and doesn't have password to be authorized for the database usage. It is not suggested to leave it blank for production purposes, only for development environment.
-- `POSTGRES_DB`: Database name.
-- `DB_DIALECT`: This is used by Sequelize ORM to configure dialect being used by the ORM to setup the queries. For PostgresDB the value should be `postgres`. For other values, you could search [here](https://sequelize.org/docs/v6/other-topics/dialect-specific-things/).
-- `DB_MIGRATION_STORAGE`: This variable's value used by Sequelize ORM to define storage for migrations. Leave it as is `sequelize`, is the suggested option.
-- `DB_MIGRATION_STORAGE_TABLE_NAME`: This variable is define the table name that is been created inside the database and saved the executed migrations. You could modify it what whatever value you want.
-- `DB_SEEDER_STORAGE`: This variable's value used by Sequelize ORM to define storage for seeders. Leave it as is `sequelize`, is the suggested option.
-- `DB_SEEDER_STORAGE_TABLE_NAME`: This variable is define the table name that is been created inside the database and saved the executed seeders. You could modify it what whatever value you want.
-
-You could also add whatever variable you want to add inside.
-
-## Run the app
-
-### Locally
+Use the Node version in `.nvmrc` (Node 24). Node 22.18 or newer in the Node 22 release line is also supported; the project runs TypeScript directly using Node's native type stripping.
 
 ```bash
 nvm use
+npm install
+cp .env.example .env
+docker compose up -d
+npm run db:migrate
 npm run server:dev
 ```
 
-You can see you app running on port defined inside the environment variables inside the file `.env`. You could now ping to `https://<server-address>:<SERVER_PORT>`. If the configured port is already taken by another procedure in you system, the server will fail to start and open.
+The initial migration creates the `accounts` table. Set the PostgreSQL connection values and `SESSION_SECRET` in `.env` before starting. The session secret must contain at least 32 characters. The session plugin manages its own PostgreSQL session table.
 
-### Build for production
+For a database that already contains an `accounts` table, reconcile that table with the initial migration before applying it.
 
-```bash
-nvm use
-npm run server:prod
+With the default port, the server exposes:
+
+- `GET http://localhost:8080/health` → `{ "ok": true }`
+- `GET http://localhost:8080/openapi.json` → OpenAPI document
+- `http://localhost:8080/documentation` → Swagger UI
+
+Run `npm run server:prod` to start with `NODE_ENV=production`.
+
+## Architecture
+
+Business modules live under `server/src/modules/<module-name>`. Dependencies point toward the domain:
+
+```text
+HTTP routes → application use cases → domain entities and ports
+                       ↑                         ↑
+                Awilix composition ← infrastructure adapters
 ```
 
-You can see you app running on port defined inside the environment variables inside the file `.env`. You could now ping to `https://<server-address>:<SERVER_PORT>`. If the configured port is already taken by another procedure in you system, the server will fail to start and open.
+- **Domain** contains entities, value objects, business exceptions, and domain service ports. It validates business invariants and has no Fastify, Sequelize, Awilix, or bcrypt imports.
+- **Application** contains commands, results, use case interfaces and handlers, public DTOs, and repository ports. Handlers depend on ports and domain types.
+- **Infrastructure** contains HTTP routes and Zod schemas, Sequelize models and repositories, persistence mappers, and security adapters. It implements the ports used by the inner layers.
+- **Shared** contains reusable domain contracts and the generic Sequelize repository. `server/src/shared/result.shared.ts` provides the common `Result`, `success`, and `failure` helpers, matching the reference API.
 
-## Handle the ORM actions
+ESLint enforces these import boundaries for each module's domain and application directories.
 
-Before you run any script, please be positive that you already created the directories:
-
-- `server/src/db/migrations` This directory saves the migrations for database
-- `server/src/db/seeders` This directory saves the seeders for database (seeding mock data)
-- `server/src/models` This directory saves the Sequelize entities/models, for example create a `user.model.ts` file to create `User` entity/sequelize model.
-
-### Migrations using the Sequelize CLI
-
-#### Create migration file (this file is being created in JavaScript dialect and not Typescript)
-
-```bash
-nvm use
-npm run db:create:migration <migration-name-here>
+```text
+server/
+├── .sequelizerc.cjs
+├── src/
+│   ├── app.ts
+│   ├── server.ts
+│   ├── config/
+│   ├── db/
+│   │   ├── migrations/
+│   │   ├── models/                 # Re-exports of module-owned models
+│   │   ├── seeders/
+│   │   └── tables.ts
+│   ├── di/
+│   │   ├── register-modules.di.ts
+│   │   ├── register-instances.di.ts
+│   │   ├── register-integrations.di.ts
+│   │   ├── register-database-models.di.ts
+│   │   ├── register-services.di.ts
+│   │   ├── register-repositories.di.ts
+│   │   └── register-usecases.di.ts
+│   ├── lib/connectors/
+│   ├── modules/
+│   │   ├── accounts/
+│   │   │   ├── domain/
+│   │   │   │   ├── entities/
+│   │   │   │   ├── exceptions/
+│   │   │   │   ├── ports/
+│   │   │   │   └── value-objects/
+│   │   │   ├── application/
+│   │   │   │   ├── models/
+│   │   │   │   ├── ports/
+│   │   │   │   └── use-cases/
+│   │   │   │       ├── create-account/
+│   │   │   │       └── get-account-by-id/
+│   │   │   └── infrastructure/
+│   │   │       ├── models/
+│   │   │       ├── persistence/
+│   │   │       └── security/
+│   │   ├── monitoring/infrastructure/http/
+│   │   └── shared/
+│   │       ├── domain/
+│   │       └── infrastructure/persistence/
+│   ├── plugins/
+│   │   ├── app/                    # DI and explicit module route registration
+│   │   └── external/               # Fastify integrations
+│   ├── schemas/
+│   ├── shared/
+│   └── types/awilix/               # Typed DI registrations grouped by purpose
 ```
 
-#### Execute all the migrations for the database
+### Accounts module
+
+The `Account` entity owns its identity, validated profile values, password hash, and timestamps. UUIDs are generated in the domain. Its `updateProfile` and `verifyPassword` methods provide domain behavior.
+
+The module provides two application use cases through the DI container:
+
+- `createAccountUseCase.execute(command)` validates registration, checks email/username availability, hashes the password, persists the account, and returns public account data.
+- `getAccountByIdUseCase.execute({ accountId })` validates the identity and returns public account data or a typed failure.
+
+Each use case has separate `.command.ts`, `.result.ts`, `.usecase.ts`, and `.handler.ts` files. Public DTOs exclude passwords and password hashes. The module currently provides these operations for internal composition; register HTTP routes when defining your application's account API and authorization policy.
+
+Account validation rules are defined in value objects:
+
+- Email addresses are trimmed, lowercased, and validated.
+- Usernames contain 3–32 letters, numbers, underscores, or hyphens.
+- Names are trimmed and contain 1–255 characters.
+- Passwords contain at least 8 characters and at most 72 UTF-8 bytes, matching the bcrypt input limit.
+- Profile image URLs use HTTP or HTTPS and fit the database's string column.
+
+The Sequelize adapter keeps the existing `accounts` table and field names, including `accountId` and `password`. The mapper converts the persistence `password` field into a domain `PasswordHash`. Database uniqueness conflicts are translated into domain errors, including conflicts caused by concurrent registrations.
+
+### Composition and routing
+
+`serviceApp` registers external plugins, application infrastructure, and module routes in that order. `plugins/app/routes.plugin.ts` explicitly registers module plugins, so route URLs are declared in code and are independent of directory names.
+
+The DI registrars compose database instances, integrations, model aliases, services, repositories, and use cases. Database instances, model classes, and the password hasher use singleton lifetimes. Repositories and use case handlers use scoped lifetimes. Each request scope also receives `requestId`.
+
+Each application container owns its database connection and model classes. Closing the application disposes its resolved Sequelize connection.
+
+`serviceApp` accepts an `overrides(container, fastify)` callback and an optional `sessionStore` for testing or alternative implementations. For example:
+
+```ts
+await app.register(fp(serviceApp), {
+    overrides(container) {
+        container.register({ accountsRepository: asValue(myAccountsRepository) });
+    },
+});
+```
+
+In an HTTP handler, use `request.diScope.cradle.<useCaseName>` to execute a use case. Translate typed `Result` failures into HTTP status codes in the route adapter.
+
+### Add a business module
+
+1. Create `modules/<name>/domain` with entities, value objects, and business rules.
+2. Define repository ports and use cases under `application`; keep framework imports in infrastructure.
+3. Implement the repository, mapper, Sequelize model, and HTTP schemas/routes under `infrastructure`.
+4. Add database migrations under `db/migrations` and re-export the module model under `db/models`.
+5. Register dependencies in the appropriate `di/register-*.di.ts` files and add their types under `types/awilix`.
+6. Register the module's route plugin in `plugins/app/routes.plugin.ts`.
+7. Verify behavior with tests using replaceable ports, then run the quality checks below.
+
+## Database commands
+
+The Sequelize CLI uses `server/.sequelizerc.cjs` and the same database configuration as the application. The `db:create:migration` and `db:create:seed` scripts generate timestamped TypeScript files with named `up` and `down` exports, matching `001-accounts.ts`. Both migrations and seeders run directly on the supported Node runtime. Generator names may contain letters, numbers, underscores, or hyphens; output directories come from the Sequelize options file and can be overridden with `--migrations-path` or `--seeders-path`.
 
 ```bash
-nvm use
+npm run db:create:migration -- add-example-table
 npm run db:migrate
-```
-
-#### Undo migrations
-
-- Undo a specific migration
-
-```bash
-nvm use
-npm run db:migrate:undo <migration-name-here>
-```
-
-- Undo all the migrations
-
-```bash
-nvm use
+npm run db:migrate:undo
 npm run db:migrate:undo:all
-```
-
-### Seeding using the Sequelize CLI
-
-#### Create seeding file (this file is being created in JavaScript dialect and not Typescript)
-
-```bash
-nvm use
-npm run db:create:seed <seeder-name-here>
-```
-
-#### Execute all the seeders for the database
-
-```bash
-nvm use
+npm run db:create:seed -- example-data
 npm run db:seed
+npm run db:seed:undo
 ```
 
-#### Undo seeders
+## Configuration
 
-- Undo a specific seeder
+`.env.example` lists the supported environment variables:
+
+- `NODE_ENV`: `development`, `production`, or `test`.
+- `APPLICATION_NAME`, `APPLICATION_PROVIDER`, `HOME_PAGE_URL`: application details.
+- `SERVER_PORT`, `SERVER_HOST`, `BACKEND_URL`, `BACKEND_API_URL`: server and public API addresses.
+- `SESSION_SECRET`: session signing secret.
+- `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`: PostgreSQL connection and Docker Compose configuration.
+- `DB_DIALECT`, `DB_MIGRATION_STORAGE`, `DB_MIGRATION_STORAGE_TABLE_NAME`, `DB_SEEDER_STORAGE`, `DB_SEEDER_STORAGE_TABLE_NAME`: Sequelize configuration.
+
+Application defaults and server options live under `server/src/config`. Update package metadata, Docker service names, and application details when using this repository as a template.
+
+## Quality checks
 
 ```bash
 nvm use
-npm run db:migrate:undo <seeder-name-here>
+npm run tsc
+npm run lint
+npm run format
 ```
 
-## Validate input data
-
-In order to validate the input data, this system uses Zod validation. You can create a validation schema using Zod suggested schema ways and use the `inputValidation` middleware in route definition as middleware giving the zod schema to be validated.
-
-## Provided npm scripts
-
-- `server:dev`: Runs the app locally (for development environment).
-- `server:prod`: Runs the deployed production server.
-- `db:create:migration`: Create a migration file.
-- `db:migrate`: Execute created and not executed -yet- migrations.
-- `db:migrate:undo`: Undo a specific migration. This migration should be executed.
-- `db:migrate:undo:all`: Undo all executed migrations at once.
-- `db:create:seed`: Create a seeder file.
-- `db:seed`: Execute created and not executed -yet- seeders.
-- `db:seed:uno`: Undo a specific seeder. THis seeder should be executed first.
-- `format`: Checks if the code format complies with prettier's configured rules.
-- `format:fix`: Fixes the format of the code to comply with prettier's rules.
-- `lint`: Checks if the code quality complies with eslint's configured rules.
-- `lint:fix`: Fixes the format of the code to comply with eslint's rules.
-- `tsc`: Checks the typescript compliance inside the application's code.
-- `test`: Script to run tests. Tests are not configured yet and this script too.
-- `prepare`: Configure the husky git's custom scripts. The pre-push script is already created by this template.
-
-## Important rules
-
-### Core modules documentation
-
-The structure of the app follows at 100% of the environment the documentations listed for modules that used by the system (for versions listed inside the `package.json` file):
-
-- [Node](https://nodejs.org/en)
-- [Fastify](https://fastify.dev/)
-- [Express-Session](https://expressjs.com/en/resources/middleware/session.html)
-- [Sequelize](https://sequelize.org/)
-- [Pino logger](https://getpino.io/#/)
-- [Zod](https://zod.dev/)
-- [Awilix](https://www.npmjs.com/package/awilix)
+Use `npm run lint:fix` and `npm run format:fix` for automatic fixes. The Husky pre-push hook checks lint, formatting, and TypeScript.

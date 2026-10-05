@@ -5,7 +5,6 @@ export const HealthResponseSchema = z
         ok: z.literal(true),
     })
     .meta({
-        openapi: {
-            description: 'Health check response',
-        },
+        id: 'HealthResponse',
+        description: 'Health check response',
     });

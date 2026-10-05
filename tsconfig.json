@@ -14,8 +14,6 @@
         "noImplicitOverride": true,
         "strictPropertyInitialization": false,
 
-        "baseUrl": ".",
-
         "allowImportingTsExtensions": true,
         "noEmit": true,
 
