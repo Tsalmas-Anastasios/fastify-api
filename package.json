@@ -32,11 +32,11 @@
     "scripts": {
         "server:dev": "node --watch server/src/server.ts",
         "server:prod": "NODE_ENV=production node server/src/server.ts",
-        "db:create:migration": "node ./node_modules/sequelize-cli/lib/sequelize migration:generate --options-path ./server/.sequelizerc.cjs --name",
+        "db:create:migration": "node ./server/scripts/generate-database-file.ts migration --name",
         "db:migrate": "node ./node_modules/sequelize-cli/lib/sequelize db:migrate --options-path ./server/.sequelizerc.cjs",
         "db:migrate:undo": "node ./node_modules/sequelize-cli/lib/sequelize db:migrate:undo --options-path ./server/.sequelizerc.cjs",
         "db:migrate:undo:all": "node ./node_modules/sequelize-cli/lib/sequelize db:migrate:undo:all --options-path ./server/.sequelizerc.cjs",
-        "db:create:seed": "node ./node_modules/sequelize-cli/lib/sequelize seed:generate --options-path ./server/.sequelizerc.cjs --name",
+        "db:create:seed": "node ./server/scripts/generate-database-file.ts seed --name",
         "db:seed": "node ./node_modules/sequelize-cli/lib/sequelize db:seed:all --options-path ./server/.sequelizerc.cjs",
         "db:seed:undo": "node ./node_modules/sequelize-cli/lib/sequelize db:seed:undo:all --options-path ./server/.sequelizerc.cjs",
         "format": "prettier . --check",

@@ -148,7 +148,7 @@ In an HTTP handler, use `request.diScope.cradle.<useCaseName>` to execute a use 
 
 ## Database commands
 
-The Sequelize CLI uses `server/.sequelizerc.cjs` and the same database configuration as the application. TypeScript migrations run directly on the supported Node runtime. Generated JavaScript migrations/seeders should use `.cjs` for CommonJS or be converted to TypeScript with named `up` and `down` exports.
+The Sequelize CLI uses `server/.sequelizerc.cjs` and the same database configuration as the application. The `db:create:migration` and `db:create:seed` scripts generate timestamped TypeScript files with named `up` and `down` exports, matching `001-accounts.ts`. Both migrations and seeders run directly on the supported Node runtime. Generator names may contain letters, numbers, underscores, or hyphens; output directories come from the Sequelize options file and can be overridden with `--migrations-path` or `--seeders-path`.
 
 ```bash
 npm run db:create:migration -- add-example-table
