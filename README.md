@@ -24,6 +24,7 @@ With the default port, the server exposes:
 - `GET http://localhost:8080/health` → `{ "ok": true }`
 - `GET http://localhost:8080/openapi.json` → OpenAPI document
 - `http://localhost:8080/documentation` → Swagger UI
+- `GET /csrf-token`, `POST /session`, `GET /session`, `DELETE /session`, and `GET /accounts/me` → session authentication, described below
 
 Run `npm run server:prod` to start with `NODE_ENV=production`.
 
@@ -77,12 +78,18 @@ server/
 │   │   │   │   ├── ports/
 │   │   │   │   └── use-cases/
 │   │   │   │       ├── create-account/
-│   │   │   │       └── get-account-by-id/
-│   │   │   └── infrastructure/
+│   │   │   │       ├── get-account-by-id/
+│   │   │   │       └── session/create/
+│   │   │   ├── infrastructure/
+│   │   │       ├── hooks/
+│   │   │       ├── http/
 │   │   │       ├── models/
 │   │   │       ├── persistence/
-│   │   │       └── security/
+│   │   │       ├── security/
+│   │   │       └── shared/schemas/
+│   │   │   └── plugins/             # Public and authenticated route groups
 │   │   ├── monitoring/infrastructure/http/
+│   │   ├── security/              # CSRF endpoint and public route plugin
 │   │   └── shared/
 │   │       ├── domain/
 │   │       └── infrastructure/persistence/
@@ -98,12 +105,13 @@ server/
 
 The `Account` entity owns its identity, validated profile values, password hash, and timestamps. UUIDs are generated in the domain. Its `updateProfile` and `verifyPassword` methods provide domain behavior.
 
-The module provides two application use cases through the DI container:
+The module provides three application use cases through the DI container:
 
 - `createAccountUseCase.execute(command)` validates registration, checks email/username availability, hashes the password, persists the account, and returns public account data.
 - `getAccountByIdUseCase.execute({ accountId })` validates the identity and returns public account data or a typed failure.
+- `sessionCreateUseCase.execute({ emailOrUsername, password })` authenticates an existing account and returns public user data or `invalid_credentials`.
 
-Each use case has separate `.command.ts`, `.result.ts`, `.usecase.ts`, and `.handler.ts` files. Public DTOs exclude passwords and password hashes. The module currently provides these operations for internal composition; register HTTP routes when defining your application's account API and authorization policy.
+Each use case has separate `.command.ts`, `.result.ts`, `.usecase.ts`, and `.handler.ts` files. Public DTOs exclude passwords and password hashes. Account creation remains available for internal composition; the session and current-account HTTP routes are registered by the accounts module.
 
 Account validation rules are defined in value objects:
 
@@ -135,6 +143,63 @@ await app.register(fp(serviceApp), {
 
 In an HTTP handler, use `request.diScope.cradle.<useCaseName>` to execute a use case. Translate typed `Result` failures into HTTP status codes in the route adapter.
 
+## Session authentication
+
+The accounts module follows the reference API's public/authenticated route-plugin split. Credential verification lives in the application use case; cookies, session persistence, regeneration, and destruction live in the HTTP infrastructure. The security module provides CSRF tokens.
+
+| Method | Route          | Result                                                                            |
+| ------ | -------------- | --------------------------------------------------------------------------------- |
+| GET    | `/csrf-token`  | `{ csrfToken }` and a session cookie; available before login                      |
+| POST   | `/session`     | Authenticate `{ emailOrUsername, password }`; return `{ user }`                   |
+| GET    | `/session`     | Return `{ session: { accountId, user, id, createdAt } }`; requires authentication |
+| GET    | `/accounts/me` | Return the current public account; requires authentication                        |
+| DELETE | `/session`     | Destroy the current session and clear its cookie; return HTTP 204                 |
+
+The account must already exist with a bcrypt password hash. Use `createAccountUseCase` when provisioning accounts. Email login is case-insensitive; username login uses the stored username. Invalid credentials return the same HTTP 401 response for missing accounts and incorrect passwords.
+
+Browser requests must use `credentials: 'include'`. Obtain a token from `GET /csrf-token`, then send it in the `x-csrf-token` header on every POST, PUT, PATCH, or DELETE request, including login and logout. Missing, invalid, or unrelated-session tokens return HTTP 403.
+
+A successful login destroys the previous session and rotates its identifier, invalidating the old CSRF token. Fetch a fresh CSRF token after login before sending another modifying request:
+
+```ts
+const baseUrl = 'http://localhost:8080';
+const getCsrfToken = async () => {
+    const response = await fetch(`${baseUrl}/csrf-token`, { credentials: 'include' });
+    return (await response.json()).csrfToken;
+};
+
+let csrfToken = await getCsrfToken();
+const login = await fetch(`${baseUrl}/session`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+    body: JSON.stringify({ emailOrUsername: 'demo-user', password: 'your-password' }),
+});
+if (!login.ok) throw new Error('Login failed');
+csrfToken = await getCsrfToken();
+
+const current = await fetch(`${baseUrl}/accounts/me`, { credentials: 'include' });
+const logout = await fetch(`${baseUrl}/session`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: { 'x-csrf-token': csrfToken },
+});
+```
+
+Sessions use the PostgreSQL `userSessions` table and the HttpOnly `jsicp` cookie. Anonymous requests create no stored session until needed, such as when obtaining a CSRF token. Session cookies expire after 30 days of inactivity and renew while in use. Production uses secure cookies over HTTPS; local HTTP development uses SameSite=Lax cookies. For cross-site HTTPS clients, the cookie uses SameSite=None. Configure `FRONTEND_URL` for the browser origin; it controls credentialed CORS and the SameSite decision. Session and account responses use `Cache-Control: no-store`.
+
+Authenticated routes run `authorizationHook`, load the current account, restore JSON timestamps to dates, and populate `request.sessionData`. Deleted accounts or invalid session metadata cause session destruction and HTTP 401. Expired, missing, or tampered cookies also fail authentication. Login is limited to ten attempts per IP per minute using the default in-process rate-limit store.
+
+To protect another module's routes, decorate its request context with `sessionData`, add the shared hook, and register the routes inside that plugin, following `account.authed.routes.plugin.ts`:
+
+```ts
+fastify.decorateRequest('sessionData', null);
+fastify.addHook('onRequest', authorizationHook);
+await fastify.register(myAuthenticatedRoutes);
+```
+
+The session plugin closes its PostgreSQL pruning timer and connection pool when the app closes. Tests or alternative deployments can inject `sessionStore` through `serviceApp`.
+
 ### Add a business module
 
 1. Create `modules/<name>/domain` with entities, value objects, and business rules.
@@ -165,6 +230,7 @@ npm run db:seed:undo
 
 - `NODE_ENV`: `development`, `production`, or `test`.
 - `APPLICATION_NAME`, `APPLICATION_PROVIDER`, `HOME_PAGE_URL`: application details.
+- `FRONTEND_URL`: browser origin allowed by credentialed CORS; defaults to `http://localhost:3000`.
 - `SERVER_PORT`, `SERVER_HOST`, `BACKEND_URL`, `BACKEND_API_URL`: server and public API addresses.
 - `SESSION_SECRET`: session signing secret.
 - `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`: PostgreSQL connection and Docker Compose configuration.
@@ -176,9 +242,12 @@ Application defaults and server options live under `server/src/config`. Update p
 
 ```bash
 nvm use
+npm test
 npm run tsc
 npm run lint
 npm run format
 ```
 
 Use `npm run lint:fix` and `npm run format:fix` for automatic fixes. The Husky pre-push hook checks lint, formatting, and TypeScript.
+
+The session integration tests use a JSON-based in-memory session store and repository overrides, so they run without PostgreSQL. They exercise login/logout, cookie rotation, CSRF, session expiration, deleted accounts, storage failures, CORS, OpenAPI, and login rate limiting.
