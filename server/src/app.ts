@@ -8,10 +8,55 @@ import type { SessionPluginOptions } from './plugins/external/session.plugin.ts'
 
 export interface ServiceAppOptions extends DiPluginOptions, SessionPluginOptions {}
 
+const CSRF_ERROR_CODES = new Set(['FST_CSRF_INVALID_TOKEN', 'FST_CSRF_MISSING_SECRET']);
+
 export async function serviceApp(fastify: FastifyInstance, options: ServiceAppOptions) {
     // add schema validator and serializer for zod validator
     fastify.setValidatorCompiler(validatorCompiler);
     fastify.setSerializerCompiler(serializerCompiler);
+
+    // Install handlers before creating child plugin contexts so every route inherits them.
+    fastify.setErrorHandler((error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
+        if (CSRF_ERROR_CODES.has(error.code)) {
+            request.log.warn({ code: error.code }, 'Invalid or missing CSRF token');
+            return reply.code(403).send({ message: 'Invalid or missing CSRF token' });
+        }
+        let message = 'Unhandled error';
+        if (error.statusCode && error.statusCode < 500) message = error.message;
+
+        fastify.log.error(
+            {
+                error,
+                request: {
+                    method: request.method,
+                    url: request.url,
+                    query: request.query,
+                    params: request.params,
+                },
+            },
+            message
+        );
+
+        reply.code(error?.statusCode ?? 500);
+        return { message };
+    });
+
+    fastify.setNotFoundHandler((request: FastifyRequest, reply: FastifyReply) => {
+        request.log.warn(
+            {
+                request: {
+                    method: request.method,
+                    url: request.url,
+                    query: request.query,
+                    params: request.params,
+                },
+            },
+            'Resource not found'
+        );
+
+        reply.code(404);
+        return { message: 'Not found' };
+    });
 
     // loads all the external plugins defined in plugins/external directory
     // all these plugins should be registered first as the application plugins
@@ -34,46 +79,4 @@ export async function serviceApp(fastify: FastifyInstance, options: ServiceAppOp
 
     // Module plugins declare their routes explicitly, after infrastructure and DI are ready.
     await fastify.register(routesPlugin);
-
-    // set error handler for the app here (not using the fastify's default)
-    fastify.setErrorHandler((error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
-        let message = 'Unhandled error';
-        if (error.statusCode && error.statusCode < 500) message = error.message;
-
-        fastify.log.error(
-            {
-                error,
-                request: {
-                    method: request.method,
-                    url: request.url,
-                    query: request.query,
-                    params: request.params,
-                },
-            },
-            message
-        );
-
-        reply.code(error?.statusCode ?? 500);
-
-        return { message };
-    });
-
-    // 404 handling for invalid url requests
-    fastify.setNotFoundHandler((request: FastifyRequest, reply: FastifyReply) => {
-        request.log.warn(
-            {
-                request: {
-                    method: request.method,
-                    url: request.url,
-                    query: request.query,
-                    params: request.params,
-                },
-            },
-            'Resource not found'
-        );
-
-        reply.code(404);
-
-        return { message: 'Not found' };
-    });
 }
