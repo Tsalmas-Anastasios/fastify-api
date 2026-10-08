@@ -30,3 +30,6 @@ export class DataConfig {
         this.database = process.env.POSTGRES_DB || 'coachgrind_app_db_dev';
     }
 }
+
+// The CLI loads this default export; application configuration uses the class above.
+export default new DataConfig();

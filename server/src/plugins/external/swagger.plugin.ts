@@ -4,6 +4,9 @@ import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 import { fastifyZodOpenApiPlugin, fastifyZodOpenApiTransformers } from 'fastify-zod-openapi';
 
+import { CSRF_PROTECTION_HEADER_NAME } from './csrf-protection.plugin.ts';
+import { SESSION_COOKIE_NAME } from './session.plugin.ts';
+
 export const autoConfig = {};
 
 export default fp(async (fastify: FastifyInstance) => {
@@ -15,6 +18,12 @@ export default fp(async (fastify: FastifyInstance) => {
             info: {
                 title: 'JS-ICP',
                 version: '1.0.0',
+            },
+            components: {
+                securitySchemes: {
+                    sessionCookie: { type: 'apiKey', in: 'cookie', name: SESSION_COOKIE_NAME },
+                    csrfToken: { type: 'apiKey', in: 'header', name: CSRF_PROTECTION_HEADER_NAME },
+                },
             },
         },
         ...fastifyZodOpenApiTransformers,

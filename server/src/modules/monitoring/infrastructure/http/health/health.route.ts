@@ -1,6 +1,6 @@
 import type { FastifyPluginAsyncZodOpenApi, FastifyZodOpenApiSchema } from 'fastify-zod-openapi';
 
-import { HealthResponseSchema } from './health.schema.ts';
+import { HealthResponseSchema } from './health.get.schema.ts';
 
 const healthRoute: FastifyPluginAsyncZodOpenApi = async (fastify) => {
     fastify.route({

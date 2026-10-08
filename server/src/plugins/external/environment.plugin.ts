@@ -1,3 +1,8 @@
+import fastifyEnv from '@fastify/env';
+import fp from 'fastify-plugin';
+
+export const ENVIRONMENT_VARIABLES_PLUGIN_NAME = 'environment-plugin';
+
 declare module 'fastify' {
     export interface FastifyInstance {
         env: {
@@ -5,6 +10,7 @@ declare module 'fastify' {
             APPLICATION_NAME: string;
             APPLICATION_PROVIDER: string;
             HOME_PAGE_URL: string;
+            FRONTEND_URL: string;
 
             SERVER_PORT: number;
             SERVER_HOST: string;
@@ -54,10 +60,11 @@ const validationSchema = {
         'SESSION_SECRET',
     ],
     properties: {
-        NODE_ENV: { type: 'string' },
+        NODE_ENV: { type: 'string', enum: ['development', 'production', 'test'] },
         APPLICATION_NAME: { type: 'string' },
         APPLICATION_PROVIDER: { type: 'string' },
         HOME_PAGE_URL: { type: 'string' },
+        FRONTEND_URL: { type: 'string', default: 'http://localhost:3000' },
 
         SERVER_PORT: { type: 'number' },
         SERVER_HOST: { type: 'string' },
@@ -75,7 +82,7 @@ const validationSchema = {
         DB_SEEDER_STORAGE: { type: 'string' },
         DB_SEEDER_STORAGE_TABLE_NAME: { type: 'string' },
 
-        SESSION_SECRET: { type: 'string' },
+        SESSION_SECRET: { type: 'string', minLength: 32 },
     },
 };
 
@@ -90,4 +97,9 @@ export const autoConfig = {
     data: process.env, // use process.env as source of configuration
 };
 
-export { default } from '@fastify/env';
+export default fp(
+    async (fastify) => {
+        await fastify.register(fastifyEnv, autoConfig);
+    },
+    { name: ENVIRONMENT_VARIABLES_PLUGIN_NAME }
+);

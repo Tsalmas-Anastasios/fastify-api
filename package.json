@@ -1,7 +1,7 @@
 {
     "name": "fastify-api",
     "version": "1.0.0",
-    "description": "Template for API using Node, Fastify (and its integrated plugin functionality), Sequelize ORM for PostgresDB, PostgresDB and Zod validation alongside with OpenAPI integration inside the Fastify's environment. Also uses Dependency Injection to be more flexible to testing and different system implementations",
+    "description": "Domain-driven Fastify API template with domain entities, application use cases, Sequelize/PostgreSQL infrastructure, Zod/OpenAPI validation and Awilix dependency injection.",
     "keywords": [
         "fastify",
         "node",
@@ -13,7 +13,9 @@
         "openapi",
         "awilix",
         "dependency-injection",
-        "di"
+        "di",
+        "domain-driven-design",
+        "ddd"
     ],
     "homepage": "https://github.com/Tsalmas-Anastasios/fastify-api#readme",
     "bugs": {
@@ -30,13 +32,13 @@
     "scripts": {
         "server:dev": "node --watch server/src/server.ts",
         "server:prod": "NODE_ENV=production node server/src/server.ts",
-        "db:create:migration": "cross-env NODE_OPTIONS='--experimental-transform-types' sequelize-cli migration:generate --options-path ./server/.sequelizerc.cjs --name",
-        "db:migrate": "cross-env NODE_OPTIONS='--experimental-transform-types' sequelize-cli db:migrate --options-path ./server/.sequelizerc.cjs",
-        "db:migrate:undo": "cross-env NODE_OPTIONS='--experimental-transform-types' sequelize-cli db:migrate:undo --options-path ./server/.sequelizerc.cjs",
-        "db:migrate:undo:all": "cross-env NODE_OPTIONS='--experimental-transform-types' sequelize-cli db:migrate:undo:all --options-path ./server/.sequelizerc.cjs",
-        "db:create:seed": "cross-env NODE_OPTIONS='--experimental-transform-types' sequelize-cli seed:generate --options-path ./server/.sequelizerc.cjs --name",
-        "db:seed": "cross-env NODE_OPTIONS='--experimental-transform-types' sequelize-cli db:seed:all --options-path ./server/.sequelizerc.cjs",
-        "db:seed:undo": "cross-env NODE_OPTIONS='--experimental-transform-types' sequelize-cli db:seed:undo:all --options-path ./server/.sequelizerc.cjs",
+        "db:create:migration": "node ./server/scripts/generate-database-file.ts migration --name",
+        "db:migrate": "node ./node_modules/sequelize-cli/lib/sequelize db:migrate --options-path ./server/.sequelizerc.cjs",
+        "db:migrate:undo": "node ./node_modules/sequelize-cli/lib/sequelize db:migrate:undo --options-path ./server/.sequelizerc.cjs",
+        "db:migrate:undo:all": "node ./node_modules/sequelize-cli/lib/sequelize db:migrate:undo:all --options-path ./server/.sequelizerc.cjs",
+        "db:create:seed": "node ./server/scripts/generate-database-file.ts seed --name",
+        "db:seed": "node ./node_modules/sequelize-cli/lib/sequelize db:seed:all --options-path ./server/.sequelizerc.cjs",
+        "db:seed:undo": "node ./node_modules/sequelize-cli/lib/sequelize db:seed:undo:all --options-path ./server/.sequelizerc.cjs",
         "format": "prettier . --check",
         "format:fix": "prettier . --write",
         "lint": "eslint .",
@@ -105,7 +107,7 @@
         "zod": "^4.3.6"
     },
     "engines": {
-        "node": "^22.0.0 || ^24.0.0",
+        "node": "^22.18.0 || ^24.0.0",
         "npm": "^10.0.0 || ^11.0.0"
     }
 }
