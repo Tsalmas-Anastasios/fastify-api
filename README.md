@@ -249,5 +249,3 @@ npm run format
 ```
 
 Use `npm run lint:fix` and `npm run format:fix` for automatic fixes. The Husky pre-push hook checks lint, formatting, and TypeScript.
-
-The session integration tests use a JSON-based in-memory session store and repository overrides, so they run without PostgreSQL. They exercise login/logout, cookie rotation, CSRF, session expiration, deleted accounts, storage failures, CORS, OpenAPI, and login rate limiting.
