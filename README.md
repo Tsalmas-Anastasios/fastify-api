@@ -188,7 +188,7 @@ const logout = await fetch(`${baseUrl}/session`, {
 
 Sessions use the PostgreSQL `userSessions` table and the HttpOnly `jsicp` cookie. Anonymous requests create no stored session until needed, such as when obtaining a CSRF token. Session cookies expire after 30 days of inactivity and renew while in use. Production uses secure cookies over HTTPS; local HTTP development uses SameSite=Lax cookies. For cross-site HTTPS clients, the cookie uses SameSite=None. Configure `FRONTEND_URL` for the browser origin; it controls credentialed CORS and the SameSite decision. Session and account responses use `Cache-Control: no-store`.
 
-Authenticated routes run `authorizationHook`, load the current account, restore JSON timestamps to dates, and populate `request.sessionData`. Deleted accounts or invalid session metadata cause session destruction and HTTP 401. Expired, missing, or tampered cookies also fail authentication. Login is limited to ten attempts per IP per minute using the default in-process rate-limit store.
+Authenticated routes run `authorizationHook`, load the current account, restore JSON timestamps to dates, and populate `request.sessionData`. Deleted accounts or invalid session metadata cause session destruction and HTTP 401. Expired, missing, or tampered cookies also fail authentication. Login and CSRF token generation each have a separate limit of ten requests per IP per minute using the default in-process rate-limit store. Excess CSRF requests return HTTP 429 before generating a secret or creating an anonymous session row.
 
 To protect another module's routes, decorate its request context with `sessionData`, add the shared hook, and register the routes inside that plugin, following `account.authed.routes.plugin.ts`:
 
