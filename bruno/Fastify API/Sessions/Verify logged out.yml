@@ -1,0 +1,16 @@
+info:
+    name: Verify logged out
+    type: http
+    seq: 5
+http:
+    method: GET
+    url: '{{baseUrl}}/session'
+runtime:
+    assertions:
+        - expression: res.status
+          operator: eq
+          value: '401'
+settings:
+    timeout: 10000
+docs: |-
+    Run after Logout. An HTTP 401 response confirms there is no authenticated session.

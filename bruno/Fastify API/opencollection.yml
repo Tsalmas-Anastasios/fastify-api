@@ -1,0 +1,104 @@
+opencollection: 1.0.0
+info:
+    name: Fastify API
+config:
+    proxy:
+        inherit: true
+request:
+    headers:
+        - name: Accept
+          value: application/json
+    scripts:
+        - type: before-request
+          code: |-
+              const baseUrl = String(bru.getEnvVar('baseUrl') || '').trim().replace(/\/+$/, '');
+              if (!/^https?:\/\//.test(baseUrl)) {
+                  throw new Error('Select a Bruno environment and set baseUrl to the API origin.');
+              }
+              const requestUrl = bru.interpolate(req.getUrl());
+              if (requestUrl !== baseUrl && !requestUrl.startsWith(`${baseUrl}/`)) {
+                  return;
+              }
+              const method = req.getMethod().toUpperCase();
+              if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+                  return;
+              }
+              if (method === 'POST' && requestUrl === `${baseUrl}/session`) {
+                  if (!bru.getEnvVar('emailOrUsername') || !bru.getEnvVar('password')) {
+                      throw new Error('Set emailOrUsername and the password secret in the selected environment.');
+                  }
+              }
+
+              const jar = bru.cookies.jar();
+              const csrfUrl = `${baseUrl}/csrf-token`;
+              const cookies = await jar.getCookies(csrfUrl);
+              const cookieHeader = cookies.map((cookie) => `${cookie.key || cookie.name}=${cookie.value}`).join('; ');
+              const response = await bru.sendRequest({
+                  method: 'GET',
+                  url: csrfUrl,
+                  headers: { Accept: 'application/json', ...(cookieHeader ? { Cookie: cookieHeader } : {}) },
+                  timeout: 10000,
+              });
+              if (response.status !== 200) {
+                  throw new Error(`CSRF token request failed with HTTP ${response.status}. Check the API and its rate limit.`);
+              }
+              const body = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+              if (!body || typeof body.csrfToken !== 'string' || !body.csrfToken) {
+                  throw new Error('The API did not return a CSRF token.');
+              }
+
+              // Programmatic requests may not update Bruno's cookie jar automatically.
+              const header = Object.entries(response.headers || {}).find(([name]) => name.toLowerCase() === 'set-cookie');
+              const setCookies = header ? (Array.isArray(header[1]) ? header[1] : String(header[1]).split(/,(?=\s*[^;,]+=)/)) : [];
+              for (const value of setCookies) {
+                  const [pair, ...attributes] = String(value).split(';').map((part) => part.trim());
+                  const separator = pair.indexOf('=');
+                  if (separator < 1) continue;
+                  const cookie = { key: pair.slice(0, separator), value: pair.slice(separator + 1), path: '/' };
+                  for (const attribute of attributes) {
+                      const [name, ...parts] = attribute.split('=');
+                      const setting = parts.join('=');
+                      switch (name.toLowerCase()) {
+                          case 'path': cookie.path = setting; break;
+                          case 'domain': cookie.domain = setting; break;
+                          case 'expires': cookie.expires = setting; break;
+                          case 'max-age': cookie.maxAge = Number(setting); break;
+                          case 'secure': cookie.secure = true; break;
+                          case 'httponly': cookie.httpOnly = true; break;
+                          case 'samesite': cookie.sameSite = setting; break;
+                      }
+                  }
+                  await jar.setCookie(csrfUrl, cookie);
+              }
+              const currentCookies = await jar.getCookies(requestUrl);
+              req.setHeader('Cookie', currentCookies.map((cookie) => `${cookie.key || cookie.name}=${cookie.value}`).join('; '));
+              req.setHeader('x-csrf-token', body.csrfToken);
+              bru.setVar('csrfToken', body.csrfToken);
+        - type: after-response
+          code: |-
+              const baseUrl = String(bru.getEnvVar('baseUrl') || '').trim().replace(/\/+$/, '');
+              const requestUrl = bru.interpolate(req.getUrl());
+              if (requestUrl !== `${baseUrl}/session`) return;
+              if (req.getMethod().toUpperCase() === 'POST' && res.getStatus() === 200) {
+                  bru.setVar('csrfToken', undefined);
+                  bru.setVar('sessionId', undefined);
+                  bru.setVar('accountId', res.getBody().user.accountId);
+              }
+              if (req.getMethod().toUpperCase() === 'DELETE' && res.getStatus() === 204) {
+                  bru.setVar('csrfToken', undefined);
+                  bru.setVar('accountId', undefined);
+                  bru.setVar('sessionId', undefined);
+              }
+bundled: false
+extensions:
+    bruno:
+        presets:
+            defaultEnvironment: Local
+        ignore:
+            - node_modules
+            - .git
+docs: |-
+    Select Local and set emailOrUsername and the password secret for an existing account.
+    The cookie jar must stay enabled. Run the collection sequentially: system checks,
+    CSRF, login, current session/account, logout, and verification of logout.
+    Modifying requests obtain a fresh CSRF token automatically and share the session cookie.
