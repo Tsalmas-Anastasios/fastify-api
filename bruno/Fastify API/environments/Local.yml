@@ -1,0 +1,9 @@
+name: Local
+variables:
+    - name: baseUrl
+      value: http://localhost:8080
+    - name: emailOrUsername
+      value: ''
+    - name: password
+      value: ''
+      secret: true

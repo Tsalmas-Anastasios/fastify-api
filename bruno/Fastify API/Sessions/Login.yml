@@ -1,0 +1,33 @@
+info:
+    name: Login
+    type: http
+    seq: 1
+http:
+    method: POST
+    url: '{{baseUrl}}/session'
+    headers:
+        - name: Content-Type
+          value: application/json
+    body:
+        type: json
+        data: '{}'
+runtime:
+    scripts:
+        - type: before-request
+          code: |-
+              req.setBody({
+                  emailOrUsername: bru.getEnvVar('emailOrUsername'),
+                  password: bru.getEnvVar('password'),
+              });
+    assertions:
+        - expression: res.status
+          operator: eq
+          value: '200'
+        - expression: res.body.user.accountId
+          operator: isString
+settings:
+    timeout: 10000
+docs: |-
+    Set emailOrUsername and the password secret in the selected environment.
+    Credentials are read at runtime, so passwords containing quotes are serialized correctly.
+    The collection script fetches a CSRF token before login. Bruno saves the rotated cookie.

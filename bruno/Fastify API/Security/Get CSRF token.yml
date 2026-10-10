@@ -1,0 +1,22 @@
+info:
+    name: Get CSRF token
+    type: http
+    seq: 1
+http:
+    method: GET
+    url: '{{baseUrl}}/csrf-token'
+runtime:
+    scripts:
+        - type: after-response
+          code: |-
+              if (res.getStatus() === 200) {
+                  bru.setVar('csrfToken', res.getBody().csrfToken);
+              }
+    assertions:
+        - expression: res.status
+          operator: eq
+          value: '200'
+        - expression: res.body.csrfToken
+          operator: isString
+settings:
+    timeout: 10000
