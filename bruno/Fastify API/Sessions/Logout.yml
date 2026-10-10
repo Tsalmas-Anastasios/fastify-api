@@ -1,0 +1,18 @@
+info:
+    name: Logout
+    type: http
+    seq: 4
+http:
+    method: DELETE
+    url: '{{baseUrl}}/session'
+runtime:
+    assertions:
+        - expression: res.status
+          operator: eq
+          value: '204'
+settings:
+    timeout: 10000
+docs: |-
+    Login first. The collection script obtains a fresh token for the authenticated session,
+    including when login rotated the cookie and invalidated the previous CSRF token.
+    A successful response clears the server session, cookie, and temporary collection variables.

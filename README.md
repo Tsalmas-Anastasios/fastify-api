@@ -210,6 +210,12 @@ The session plugin closes its PostgreSQL pruning timer and connection pool when 
 6. Register the module's route plugin in `plugins/app/routes.plugin.ts`.
 7. Verify behavior with tests using replaceable ports, then run the quality checks below.
 
+## Bruno
+
+Open `bruno/Fastify API` as a collection in Bruno and select **Local**. Set `emailOrUsername` and the **password** secret for an existing account, then run the collection sequentially. It includes health/OpenAPI checks and the complete login, current-session/account, and logout flow, with automatic CSRF token retrieval and cookie handling. A **Deployment** environment is also included.
+
+See [the Bruno setup guide](bruno/README.md) for environment configuration, individual requests, and CLI usage.
+
 ## Database commands
 
 The Sequelize CLI uses `server/.sequelizerc.cjs` and the same database configuration as the application. The `db:create:migration` and `db:create:seed` scripts generate timestamped TypeScript files with named `up` and `down` exports, matching `001-accounts.ts`. Both migrations and seeders run directly on the supported Node runtime. Generator names may contain letters, numbers, underscores, or hyphens; output directories come from the Sequelize options file and can be overridden with `--migrations-path` or `--seeders-path`.
@@ -239,6 +245,8 @@ npm run db:seed:undo
 Application defaults and server options live under `server/src/config`. Update package metadata, Docker service names, and application details when using this repository as a template.
 
 ## Quality checks
+
+`npm test` runs the session integration suite using Node's test runner and Fastify injection. It covers login/logout, session rotation and revocation, JSON persistence, CSRF, cookie security, store failures, CORS/OpenAPI, and rate limits. Tests inject an in-memory account repository and JSON session store, so they do not require PostgreSQL. Configuration defaults come from `.env.example`.
 
 ```bash
 nvm use

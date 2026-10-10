@@ -1,0 +1,9 @@
+name: Deployment
+variables:
+    - name: baseUrl
+      value: ''
+    - name: emailOrUsername
+      value: ''
+    - name: password
+      value: ''
+      secret: true

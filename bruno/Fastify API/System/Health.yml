@@ -1,0 +1,17 @@
+info:
+    name: Health
+    type: http
+    seq: 1
+http:
+    method: GET
+    url: '{{baseUrl}}/health'
+runtime:
+    assertions:
+        - expression: res.status
+          operator: eq
+          value: '200'
+        - expression: res.body.ok
+          operator: eq
+          value: 'true'
+settings:
+    timeout: 10000
